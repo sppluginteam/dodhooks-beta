@@ -2,6 +2,31 @@
 
 本文件记录 DODHooks 的所有重要变更。
 
+## [1.6.7] - 2026-12-17
+
+### 变更
+- **针对 2026-12-15 的 DoD:S 服务端更新刷新 gamedata**（`server.dll` 的 PE
+  时间戳：x86 `0x6B219D25`，x64 `0x6B219DF4`）：
+  - **x86 签名更新（3 条）**：`VoiceCommand`（栈帧变为 `0xB4`，前导改为
+    `push edi`）、`AddWaveTime`（固定 `[ebp+8]` 操作数、`sub esp,0x10`）、
+    `DODRespawn`（固定成员偏移 `0x10C` / `0x14FC`）。
+  - **`windows64` 签名更新（3 条）**：`CreateStandardEntities`（RIP 位移变化，
+    模式加长到 39 字节并全部通配）、`PopHelmet` 与 `RoundState`
+    （call 位移改为通配）。
+  - **未变**：7 条 x86 与 7 条 x64 签名，以及两个 `g_pObjectiveResource` 偏移
+    （`windows` `67` -> `0x104F223C`，`windows64` `75` -> `0x1806BE580`）。
+  - 全部 20 条 `windows` / `windows64` 模式在新二进制中均**唯一命中**；
+    每条 x64 命中都落在 `.pdata` 的 `RUNTIME_FUNCTION` 起始处。
+- `linux` / `linux64` 条目未改动 —— 本次更新未提供 Linux 服务端二进制，
+  `@` 符号查找保持原样。
+- `TROUBLESHOOTING.md` / `TROUBLESHOOTING_zh.md`：核对说明更新为
+  2026-12-15 的二进制。
+
+### 兼容性
+- 本次签名针对 2026-12-15 构建。尚未更新的服务器（2026-09-16 构建）上，
+  这 3 条改动的 x86 签名会失效：扩展仍能加载，显示 `6/9` 个 detour。
+  如需继续支持旧二进制，请继续使用 1.6.6 的 `dodhooks.txt`。
+
 ## [1.6.6] - 2026-11-23
 
 ### 修复

@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.6.0/),
 and this project follows SourceMod-style versioning where the extension is
 built against SourceMod 1.12.
 
+## [1.6.7] - 2026-12-17
+
+### Changed
+- **Gamedata refreshed for the 2026-12-15 DoD:S server update** (`server.dll`
+  PE timestamps `0x6B219D25` x86 / `0x6B219DF4` x64):
+  - **x86 signatures updated (3)**: `VoiceCommand` (stack frame is now `0xB4`,
+    `push edi` prologue), `AddWaveTime` (fixed `[ebp+8]` operand,
+    `sub esp,0x10`) and `DODRespawn` (fixed member offsets `0x10C` / `0x14FC`).
+  - **`windows64` signatures updated (3)**: `CreateStandardEntities` (RIP
+    displacements moved; pattern lengthened to 39 bytes and fully wildcarded),
+    `PopHelmet` and `RoundState` (call displacements wildcarded).
+  - **Unchanged**: 7 x86 and 7 x64 signatures, plus both
+    `g_pObjectiveResource` offsets (`windows` `67` -> `0x104F223C`,
+    `windows64` `75` -> `0x1806BE580`).
+  - All 20 `windows` / `windows64` patterns match **exactly once** in the new
+    binaries; every x64 hit starts a `.pdata` `RUNTIME_FUNCTION`.
+- `linux` / `linux64` entries are untouched - no Linux server binaries were
+  part of this update, so the `@` symbol lookups stay as they were.
+- `TROUBLESHOOTING.md` / `TROUBLESHOOTING_zh.md`: validation notes updated to
+  the 2026-12-15 binaries.
+
+### Compatibility
+- These signatures target the 2026-12-15 build. On a server that has not been
+  updated yet (2026-09-16 build) the three refreshed x86 signatures no longer
+  match: the extension still loads and reports `6/9` detours. Ship the 1.6.6
+  `dodhooks.txt` if you still have to support the older binary.
+
 ## [1.6.6] - 2026-11-23
 
 ### Fixed

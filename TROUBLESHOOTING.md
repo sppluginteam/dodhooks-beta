@@ -53,7 +53,7 @@ On x64 the code uses RIP-relative addressing, so those 4 bytes are a
 **relative displacement**, not a pointer:
 
 ```
-x64: 48 89 05 71 52 3c 00        mov [rip+0x3c5271], rax
+x64: 48 89 05 ?? ?? ?? ??        mov [rip+disp32], rax
 ```
 
 The x64 offset therefore points at the displacement field and the extension
@@ -69,12 +69,13 @@ In `dodhooks.txt`, `windows64` offset `75` is the displacement field of the
 
 ### Confidence level of the `windows64` signatures
 
-Since 1.6.5 **all nine** `windows64` signatures are uniquely resolved and
+Since 1.6.7 **all nine** `windows64` signatures are uniquely resolved and
 shipped. They were derived by byte-verifying each pattern against the
-validated x64 `server.dll` (PE timestamp `0x6AAA1366`), using unique string
-anchors and instruction sequences:
+validated x64 `server.dll` (PE timestamp `0x6B219DF4`, 2026-12-15), using
+unique string anchors and instruction sequences:
 
-- `CreateStandardEntities` — `lea rdx,[rip+disp]` string-loading prologue
+- `CreateStandardEntities` — the `lea r8/rdx/rcx,[rip+disp]` string-loading
+  prologue plus the two `mov [rip+disp], rax` stores
 - `VoiceCommand` — the `Voice.%s_%s` format string xref
 - `JoinClass` — `#game_class_limit` / `player_changeclass` string xrefs
 - `PopHelmet` — CDODPlayer member accessor (`lea rcx,[rdi+0x14d0]`) plus the
@@ -83,8 +84,9 @@ anchors and instruction sequences:
 - `DODRespawn`, `AddWaveTime`, `RoundState`, `PlayerState`, `BombTargetState`
   — unique prologue byte patterns
 
-All nine match exactly once in the validated binary. If your `server.dll`
-differs (game update), some may stop matching — the console will name them.
+All nine match exactly once in the validated binary and every x64 hit starts
+a `.pdata` `RUNTIME_FUNCTION`. If your `server.dll` differs (game update),
+some may stop matching — the console will name them.
 
 ## 1. Extension fails to load / missing from `sm exts list`
 
@@ -122,9 +124,9 @@ DODHooks: Warning - detour "PopHelmet" not available (...)
 | `0/9` | Gamedata loaded but nothing matched — `server.dll` version mismatch (game updated, or wrong binary). |
 | in between | Individual signatures broke — fix the keys named in the console. |
 
-> Since 1.6.5 all 9 detours are active on both architectures. If you still
-> see fewer on 64-bit, the server.dll build differs from the validated one —
-> check the PE timestamp.
+> Since 1.6.7 all 9 detours are active on both architectures, validated
+> against the 2026-12-15 binaries. If you still see fewer, your server.dll
+> build differs from the validated one — check the PE timestamp.
 
 ## 2. Extension loaded, but the plugin does nothing
 
@@ -150,15 +152,23 @@ Sniper = 3, Machinegunner = 4, Rocket = 5**
 
 ## 4. Does the gamedata need updating?
 
-**Not for the current binary (server.dll dated 2026-09-16).** Verified
+**No — 1.6.7 already ships gamedata validated against the 2026-12-15
+`server.dll` (PE timestamps `0x6B219D25` x86 / `0x6B219DF4` x64).** Verified
 byte-for-byte:
 
-- All 9 Windows x86 signatures match **exactly once**.
-- Offset 67 was disassembled and confirmed to land on the 4-byte operand of
-  the `mov [g_pObjectiveResource], eax` instruction inside
-  `CreateStandardEntities`.
+- All 20 `windows` / `windows64` signatures match **exactly once**.
+- `windows` offset 67 lands on the 4-byte operand of
+  `mov [g_pObjectiveResource], eax` inside `CreateStandardEntities`
+  (target `0x104F223C`).
+- `windows64` offset 75 is the displacement field of the second
+  `mov [rip+disp], rax` (target `0x1806BE580`).
 
 Note that offset 40 is `g_pPlayerManager` — **do not** "fix" 67 to 40.
+
+If your server still runs the 2026-09-16 build, the three refreshed x86
+signatures (`VoiceCommand`, `AddWaveTime`, `DODRespawn`) no longer match and
+the extension reports `6/9` detours — keep the 1.6.6 `dodhooks.txt` in that
+case.
 
 When Valve ships another server update, `dodhooks_test`'s
 `Detours active: N/9` tells you immediately which signature broke.

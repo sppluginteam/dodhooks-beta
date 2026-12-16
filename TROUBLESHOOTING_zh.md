@@ -44,7 +44,7 @@ x86: A3 xx xx xx xx              mov [abs32], eax
 但 x64 用 RIP 相对寻址，那 4 字节是**相对位移**而不是指针：
 
 ```
-x64: 48 89 05 71 52 3c 00        mov [rip+0x3c5271], rax
+x64: 48 89 05 ?? ?? ?? ??        mov [rip+disp32], rax
 ```
 
 所以 x64 的 offset 指向位移字段，由扩展自己算：
@@ -58,11 +58,12 @@ target = pAddress + offset + 4 + disp32
 
 ### windows64 签名的置信度
 
-自 1.6.5 起**全部九个** `windows64` 签名都已唯一确定并提供。
-它们是通过对验证过的 x64 `server.dll`（PE 时间戳 `0x6AAA1366`）
-逐字节比对，利用唯一字符串锚点和指令序列得出的：
+自 1.6.7 起**全部九个** `windows64` 签名都已唯一确定并提供。
+它们是通过对验证过的 x64 `server.dll`（PE 时间戳 `0x6B219DF4`，
+2026-12-15）逐字节比对，利用唯一字符串锚点和指令序列得出的：
 
-- `CreateStandardEntities` — `lea rdx,[rip+disp]` 字符串加载前导
+- `CreateStandardEntities` — `lea r8/rdx/rcx,[rip+disp]` 字符串加载前导
+  加两条 `mov [rip+disp], rax` 写入
 - `VoiceCommand` — `Voice.%s_%s` 格式字符串 xref
 - `JoinClass` — `#game_class_limit` / `player_changeclass` 字符串 xref
 - `PopHelmet` — CDODPlayer 成员访问 (`lea rcx,[rdi+0x14d0]`) 加
@@ -71,7 +72,8 @@ target = pAddress + offset + 4 + disp32
 - `DODRespawn`、`AddWaveTime`、`RoundState`、`PlayerState`、`BombTargetState`
   — 唯一的前导字节模式
 
-这九个签名在验证过的二进制中均唯一命中一次。
+这九个签名在验证过的二进制中均唯一命中一次，且每条 x64 命中都落在
+`.pdata` 的 `RUNTIME_FUNCTION` 起始处。
 如果你的 `server.dll` 不同（游戏更新），某些签名可能失效 —
 控制台会列出具体名称。
 
@@ -131,13 +133,20 @@ Sniper = 3，Machinegunner = 4，Rocket = 5**
 
 ## 4. gamedata 到底要不要改？
 
-**当前（2026-09-16 的 server.dll）不需要改。** 已逐字节复核：
+**不用 —— 1.6.7 已附带针对 2026-12-15 `server.dll`（PE 时间戳 x86
+`0x6B219D25` / x64 `0x6B219DF4`）验证过的 gamedata。** 已逐字节复核：
 
-- 9 条 Windows x86 签名全部唯一命中；
-- 偏移 67 经反汇编确认落在 `CreateStandardEntities` 中
-  `mov [g_pObjectiveResource], eax` 的操作数上。
+- 20 条 `windows` / `windows64` 签名全部**唯一命中**；
+- `windows` 偏移 67 落在 `CreateStandardEntities` 中
+  `mov [g_pObjectiveResource], eax` 的 4 字节操作数上（目标 `0x104F223C`）；
+- `windows64` 偏移 75 是第二条 `mov [rip+disp], rax` 的位移字段
+  （目标 `0x1806BE580`）。
 
 注意偏移 40 是 `g_pPlayerManager`，**不要**把 67 改成 40。
+
+如果服务器仍在跑 2026-09-16 的构建，3 条改动过的 x86 签名
+（`VoiceCommand`、`AddWaveTime`、`DODRespawn`）会失效，扩展显示 `6/9`
+个 detour —— 这种情况请继续使用 1.6.6 的 `dodhooks.txt`。
 
 哪天 Valve 再更新服务端，用 `dodhooks_test` 的 `Detours active: N/9`
 就能立刻知道哪条签名失效了。

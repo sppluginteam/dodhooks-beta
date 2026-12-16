@@ -1,16 +1,16 @@
 /**
  * DoDHooks Gamedata
  *
- * Validated against: Day of Defeat: Source server.dll dated 2026-09-16
- *   bin/server.dll      (x86,  PE TimeDateStamp 0x6AAA1368)
- *   bin/x64/server.dll  (x64,  PE TimeDateStamp 0x6AAA1366)
+ * Validated against: Day of Defeat: Source server.dll dated 2026-12-15
+ *   bin/server.dll      (x86,  PE TimeDateStamp 0x6B219D25)
+ *   bin/x64/server.dll  (x64,  PE TimeDateStamp 0x6B219DF4)
  * Compatible with SourceMod 1.12 / 1.13 (Metamod:Source 1.12 / 2.0)
  *
  * Maintainers: DNA-styx, Andersso, ChesterSmitty
  *
- * Verification notes (2026-09):
- *   - All 9 Windows x86 signatures AND the "g_pObjectiveResource" offset
- *     were byte-verified against the 2026-09-16 x86 server.dll. Every
+ * Verification notes (2026-09, re-checked 2026-12-15):
+ *   - All Windows x86 signatures AND the "g_pObjectiveResource" offset
+ *     were byte-verified against the 2026-09-16 x86 server.dll; every
  *     signature matches exactly once ("AddWaveTime", "RoundState",
  *     "PlayerState", "BombTargetState" ... all unique hits), and offset 67
  *     still lands on the 'mov [g_pObjectiveResource], eax' operand of the
@@ -28,6 +28,26 @@
  *     offset now points at the 4-byte *displacement* field and the extension
  *     computes  target = pAddress + offset + 4 + disp32. See vglobals.cpp.
  *
+ * Verification notes (2026-12-15, DoD:S update):
+ *   - Re-verified every signature against the new x86/x64 server.dll
+ *     (PE TimeDateStamps 0x6B219D25 / 0x6B219DF4). All 20 windows/windows64
+ *     signatures now match EXACTLY ONCE, and every x64 hit is the start of
+ *     a .pdata RUNTIME_FUNCTION (x86 hits follow function padding).
+ *   - Unchanged (7 x86): CreateStandardEntities, JoinClass, PopHelmet,
+ *     SetWinningTeam, RoundState, PlayerState, BombTargetState.
+ *   - Updated x86 (3): VoiceCommand, AddWaveTime, DODRespawn - the compiler
+ *     changed prologues / stack sizes / fixed operands.
+ *   - Unchanged (7 x64): VoiceCommand, JoinClass, SetWinningTeam, DODRespawn,
+ *     AddWaveTime, PlayerState, BombTargetState.
+ *   - Updated windows64 (3): CreateStandardEntities (RIP displacements moved;
+ *     lengthened to 39 bytes and wildcarded), PopHelmet and RoundState
+ *     (call displacements wildcarded).
+ *   - Offsets still valid: windows 67 -> A3 operand 0x104F223C (31 absolute
+ *     refs); windows64 75 -> disp32 of the SECOND 'mov [rip+disp], rax',
+ *     target 0x1806BE580. The first store (offset 39) is g_pPlayerManager.
+ *   - No linux/linux64 server binaries were supplied in this update, so the
+ *     '@' symbol entries are carried over unchanged and are NOT byte-verified
+ *     against this build.
  * Note:
  *   The "#default" section below is applied to every game. Since this
  *   extension only loads on Day of Defeat: Source (game folder "dod"), the
@@ -47,7 +67,7 @@
              * the newly created dod_objective_resource into
              * g_pObjectiveResource (i.e. 'A3 xx xx xx xx').
              *
-             * Verified 2026-09-16: offset 67 -> 0x104E9004 = g_pObjectiveResource
+             * Verified 2026-12-15: offset 67 -> 0x104F223C = g_pObjectiveResource
              *   (offset 40 would be g_pPlayerManager - do NOT change this)
              */
             "g_pObjectiveResource"
@@ -57,7 +77,7 @@
                  * 4-byte RIP displacement inside the SECOND
                  * 'mov [rip+disp], rax' - i.e. the store of the freshly
                  * created dod_objective_resource.
-                 * target = pAddress + 75 + 4 + disp32  (= 0x1806B9210 here)
+                 * target = pAddress + 75 + 4 + disp32  (= 0x1806BE580 here)
                  * The first store (offset 39) is g_pPlayerManager. */
                 "windows64" "75"
             }
@@ -73,7 +93,7 @@
             {
                 "library"    "server"
                 "windows"    "\x6A\x00\x68\x2A\x2A\x2A\x2A\x68\x2A\x2A\x2A\x2A\x68\x2A\x2A\x2A\x2A\xE8\x2A\x2A\x2A\x2A\x6A\x00\x68\x2A\x2A\x2A\x2A\x68\x2A\x2A\x2A\x2A\x68\x2A\x2A\x2A\x2A\xA3\x2A\x2A\x2A\x2A\xE8\x2A\x2A\x2A\x2A\x6A\x00\x68\x2A\x2A\x2A\x2A\x68\x2A\x2A\x2A\x2A\x68\x2A\x2A\x2A\x2A\xA3\x2A\x2A\x2A\x2A\xE8\x2A\x2A\x2A\x2A\x83\xC4\x30\xC3"
-                "windows64"  "\x48\x83\xEC\x28\x45\x33\xC9\x2A\x2A\x2A\x2A\x2A\x2A\x2A\x48\x8D\x15\x2B\xE2\x3D\x00"
+                "windows64"  "\x48\x83\xEC\x28\x45\x33\xC9\x4C\x8D\x05\x2A\x2A\x2A\x2A\x48\x8D\x15\x2A\x2A\x2A\x2A\x48\x8D\x0D\x2A\x2A\x2A\x2A\xE8\x2A\x2A\x2A\x2A\x45\x33\xC9\x48\x89\x05"
             }
 
             /**
@@ -94,7 +114,7 @@
             "VoiceCommand"
             {
                 "library"    "server"
-                "windows"    "\x55\x8B\xEC\x81\xEC\xB0\x00\x00\x00\x53\x8B\xD9\x8B\x03"
+                "windows"    "\x55\x8B\xEC\x81\xEC\xB4\x00\x00\x00\x57\x8B\xF9\x8B\x07\x8B\x80\x0C\x01\x00\x00\xFF\xD0"
                 /* x64: located by the unique "Voice.%s_%s" string xref;
                  * prologue push rsi/push r14/sub rsp,0x138. Unique hit. */
                 "windows64"  "\x40\x56\x41\x56\x48\x81\xEC\x38\x01\x00\x00"
@@ -129,7 +149,7 @@
                 /* x64: located by the CDODPlayer member accessor
                  * (lea rcx,[rdi+0x14d0]; call g_pPlayerClass) plus the
                  * Vector addss sequence, and a GetPlayerClass call. Unique. */
-                "windows64"  "\x48\x89\x5C\x24\x08\x48\x89\x6C\x24\x10\x48\x89\x74\x24\x18\x57\x48\x83\xEC\x20\x33\xD2\x48\x8B\xF9\xE8\x62\xF8\xFF\xFF\x48\x8B"
+                "windows64"  "\x48\x89\x5C\x24\x08\x48\x89\x6C\x24\x10\x48\x89\x74\x24\x18\x57\x48\x83\xEC\x20\x33\xD2\x48\x8B\xF9\xE8\x2A\x2A\x2A\x2A\x48\x8B"
                 "linux"      "@_ZN10CDODPlayer9PopHelmetE6VectorS0_"
                 "linux64"    "@_ZN10CDODPlayer9PopHelmetE6VectorS0_"
             }
@@ -157,7 +177,7 @@
             "DODRespawn"
             {
                 "library"    "server"
-                "windows"    "\x56\x8B\xF1\x8B\x06\x8B\x80\x2A\x2A\x2A\x2A\xFF\xD0\x84\xC0\x74\x2A\x80\xBE\x2A\x2A\x2A\x2A\x00\x8D\x8E\x2A\x2A\x2A\x2A"
+                "windows"    "\x56\x8B\xF1\x8B\x06\x8B\x80\x0C\x01\x00\x00\xFF\xD0\x84\xC0\x74\x2A\x80\xBE\xFC\x14\x00\x00\x00\x53\x57\x74\x2A"
                 "windows64"  "\x48\x89\x5C\x24\x08\x48\x89\x74\x24\x10\x48\x89\x7C\x24\x18\x55\x41\x54\x41\x55\x41\x56\x41\x57\x48\x8D\xAC\x24\xF0\xFE"
                 "linux"      "@_ZN10CDODPlayer10DODRespawnEv"
                 "linux64"    "@_ZN10CDODPlayer10DODRespawnEv"
@@ -170,7 +190,7 @@
             "AddWaveTime"
             {
                 "library"    "server"
-                "windows"    "\x55\x8B\xEC\x8B\x45\x2A\x83\xEC\x08\x56\x8B\xF1"
+                "windows"    "\x55\x8B\xEC\x8B\x45\x08\x83\xEC\x10\x56\x8B\xF1\x57\x83\xE8\x02\x0F\x84"
                 "windows64"  "\x48\x89\x5C\x24\x08\x57\x48\x83\xEC\x50\x0F\x29\x74\x24\x40\x0F"
                 "linux"      "@_ZN13CDODGameRules11AddWaveTimeEif"
                 "linux64"    "@_ZN13CDODGameRules11AddWaveTimeEif"
@@ -184,7 +204,7 @@
             {
                 "library"    "server"
                 "windows"    "\x55\x8B\xEC\x56\x8B\xF1\x57\x8B\x7D\x2A\x39\xBE\x2A\x2A\x2A\x2A"
-                "windows64"  "\x48\x89\x5C\x24\x08\x48\x89\x74\x24\x10\x57\x48\x83\xEC\x20\x48\x8B\xF1\xE8\x79"
+                "windows64"  "\x48\x89\x5C\x24\x08\x48\x89\x74\x24\x10\x57\x48\x83\xEC\x20\x48\x8B\xF1\xE8\x2A\x2A\x2A\x2A\xBB\x01\x00\x00\x00"
                 /* alternative: "\x53\x56\x8B\xD9\xE8\x2A\x2A\x2A\x2A\xBE\x01\x00\x00\x00" */
                 "linux"      "@_ZN13CDODGameRules11State_EnterE13DODRoundState"
                 "linux64"    "@_ZN13CDODGameRules11State_EnterE13DODRoundState"
